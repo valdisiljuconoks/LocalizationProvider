@@ -33,7 +33,7 @@
     Limit the run to one or more areas: common, aspnetcore, optimizely. Default: all.
 
 .PARAMETER Version
-    Package version to pack/push. Must match <PackageVersion> in the csproj files. Default: 9.0.0.
+    Package version to push. Default: <PackageVersion> from common/src/DbLocalizationProvider/DbLocalizationProvider.csproj.
 
 .PARAMETER ApiKey
     NuGet API key used by -Push / -PushSymbols. If omitted, the feed's pre-configured credentials are used.
@@ -61,7 +61,8 @@ param(
     [switch]$PushSymbols,
     [ValidateSet('common', 'aspnetcore', 'optimizely')]
     [string[]]$Area,
-    [string]$Version = '9.0.0',
+    [string]$Version = (Select-Xml -Path "$PSScriptRoot/common/src/DbLocalizationProvider/DbLocalizationProvider.csproj" `
+        -XPath '//PackageVersion').Node.InnerText,
     [string]$ApiKey
 )
 
@@ -139,12 +140,8 @@ function Invoke-PackArea {
 
         # Every project sets <IncludeSymbols>true</IncludeSymbols> + snupkg in its
         # csproj, so a .snupkg is always produced and collected alongside the .nupkg.
-        dotnet pack $projectDir -c Release --include-symbols -p:SymbolPackageFormat=snupkg
+        dotnet pack $projectDir -c Release -o $nugetDir --include-symbols -p:SymbolPackageFormat=snupkg
         if ($LASTEXITCODE -ne 0) { throw "pack failed for $($p.Id)" }
-
-        $outDir = Join-Path $projectDir 'bin/Release'
-        Copy-Item (Join-Path $outDir "$($p.Id).$Version.nupkg")  $nugetDir -Force
-        Copy-Item (Join-Path $outDir "$($p.Id).$Version.snupkg") $nugetDir -Force
     }
 }
 
